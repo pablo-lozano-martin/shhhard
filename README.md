@@ -4,7 +4,7 @@
 
 Give it a photo. It becomes a digital artwork.
 
-![Three horses, each with its own treatment](public/og.png)
+![Sorolla's children running along the beach: one as painted, one in cream and black, one in pink](docs/sorolla.webp)
 
 It finds the figures in the photo, one by one, and gives each its own treatment. Three round controls shape the piece: the left one changes the style, the middle one the form and the right one the colours. Everything flows from one style to the next.
 
@@ -34,6 +34,7 @@ Inspired by the digital collages of Enigmatriz ([@enigmatriz](https://x.com/enig
 - Outlines: [ORMBG](https://huggingface.co/schirrmacher/ormbg), in its [ONNX version](https://huggingface.co/onnx-community/ormbg-ONNX). Apache 2.0.
 - Telling the figures apart: [RF-DETR Seg Small](https://huggingface.co/Roboflow/rf-detr-seg-small) by Roboflow, in its [ONNX version](https://huggingface.co/Younicorn/rf-detr-seg-small-ONNX). Apache 2.0.
 - Running them in the browser: [ONNX Runtime Web](https://onnxruntime.ai). MIT.
-- The horses: [Bureau of Land Management California](https://commons.wikimedia.org/wiki/File:CONTEST_WINNER-_High_Rock_Herd_Management_Area_(29211085034).jpg), public domain.
+- The painting above: *Running along the Beach, Valencia* by Joaquín Sorolla, 1908. Public domain.
+- The horses in the tests: [Bureau of Land Management California](https://commons.wikimedia.org/wiki/File:CONTEST_WINNER-_High_Rock_Herd_Management_Area_(29211085034).jpg), public domain.
 
 Created in [T3 Code](https://t3.codes).
