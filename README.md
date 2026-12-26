@@ -14,7 +14,7 @@ It finds the figures in the photo, one by one, and gives each its own treatment.
 - Hold the picture to see the photo.
 - Save the piece as a PNG with the arrow.
 
-Photos never leave your device: everything, finding the figures included, happens in the browser. The first visit downloads about 90 MB of models, which are kept for the next one.
+Photos never leave your device: everything, finding the figures included, happens in the browser. The first visit downloads about 80 MB of models, which are kept for the next one.
 
 **[shhhard.pablozano.com](https://shhhard.pablozano.com)**
 
