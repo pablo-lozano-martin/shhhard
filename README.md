@@ -11,6 +11,7 @@ It finds the figures in the photo, one by one, and gives each its own treatment.
 - Click the picture to choose a photo, drop one on it or paste it.
 - Drag the dots, or focus a control and use the arrow keys.
 - Throw the die for something else.
+- The knobs make small sounds as they move. The tiny speaker in the corner turns them off.
 - Hold the picture to see the photo.
 - Save the piece as a PNG with the arrow.
 

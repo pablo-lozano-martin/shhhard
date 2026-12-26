@@ -81,18 +81,18 @@ async function sizes(browser, origin, name, list, shots) {
     const share = {};
     for (const r of [first, .5, 1, 2]) {
       frame.style.setProperty('--r', r);
-      const boxes = Object.fromEntries(['frame', 'style', 'form', 'colour', 'dice', 'save', 'by'].map(id => {
+      const boxes = Object.fromEntries(['frame', 'style', 'form', 'colour', 'dice', 'save', 'sound', 'by'].map(id => {
         const b = $('#' + id).getBoundingClientRect(), o = /style|form|colour/.test(id) ? line : 0;
         return [id, [b.left - o, b.top - o, b.right + o, b.bottom + o]];
       }));
       for (const [id, [l, t, x, b]] of Object.entries(boxes)) {
-        if (l < safe.left - .6 || t < safe.top - .6 || x > safe.right + .6 || (id === 'by' ? text.bottom : b) > safe.bottom + .6) problems.push(`${id} outside the safe area ${[l, t, x, b].map(Math.round)}`);
+        if (l < safe.left - .6 || t < safe.top - .6 || x > safe.right + .6 || (id === 'by' ? text.bottom : id === 'sound' ? $('#sound svg').getBoundingClientRect().bottom : b) > safe.bottom + .6) problems.push(`${id} outside the safe area ${[l, t, x, b].map(Math.round)}`);
         if (id !== 'frame' && Math.min(x - l, b - t) < 43.9) problems.push(id + ' smaller than 44');
       }
       const ids = Object.keys(boxes);
       ids.forEach((a, i) => ids.slice(i + 1).forEach(c => { const A = boxes[a], C = boxes[c]; if (Math.min(A[2], C[2]) - Math.max(A[0], C[0]) > .6 && Math.min(A[3], C[3]) - Math.max(A[1], C[1]) > .6) problems.push(`${a} over ${c} (picture ${r})`); }));
       const hits = (id, points) => points.forEach(([x, y]) => { const e = document.elementFromPoint(x, y); if (!e?.closest('#' + id)) problems.push(`${id} cannot be touched at ${Math.round(x)},${Math.round(y)}: ${e?.id || e?.tagName}`); });
-      for (const id of ['dice', 'save', 'by']) { const b = $('#' + id).getBoundingClientRect(); hits(id, [.02, .5, .98].flatMap(u => [.02, .5, .98].map(v => [b.left + b.width * u, b.top + b.height * v]))); }
+      for (const id of ['dice', 'save', 'sound', 'by']) { const b = $('#' + id).getBoundingClientRect(); hits(id, [.02, .5, .98].flatMap(u => [.02, .5, .98].map(v => [b.left + b.width * u, b.top + b.height * v]))); }
       for (const id of ['style', 'form', 'colour']) { const b = $('#' + id).getBoundingClientRect(); hits(id, Array.from({ length: 12 }, (_, i) => [b.left + b.width / 2 * (1 + .97 * Math.cos(i * Math.PI / 6)), b.top + b.height / 2 * (1 + .97 * Math.sin(i * Math.PI / 6))])); }
       const b = frame.getBoundingClientRect(); share[r === first ? 'photo' : r] = Math.round(b.width) + 'x' + Math.round(b.height);
     }
@@ -123,7 +123,7 @@ async function flow(browser, origin, name) {
   await quick(browser, origin, name);                 // these measure time: one after the other, alone
   if (name === 'chrome') { await fingers(browser, origin); await own(browser, origin); }
   await computer(browser, origin, name);
-  await Promise.all([visits, shapes, touches, lost, odd].map(part => part(browser, origin, name)));
+  await Promise.all([visits, shapes, touches, lost, odd, sounds].map(part => part(browser, origin, name)));
 }
 const PHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true };
 const watch = () => { // counts drawings per frame and keeps the engine's context at hand
@@ -238,6 +238,27 @@ async function touches(browser, origin) {
   await phone.tap('#save'); await phone.waitForFunction('window.shared', null, { timeout: 8000 }).catch(() => {}); const shared = await phone.evaluate('window.shared'); say(shared?.[1] === 'image/png' && shared[2] > 1e5, 'save on a phone goes to the share sheet', shared);
   const before = await dot('style'); await phone.tap('#dice'); await phone.waitForTimeout(400); const rolled = await dot('style'); say(Math.hypot(before[0] - rolled[0], before[1] - rolled[1]) > .3, 'dice');
   await phone.context().close();
+}
+async function sounds(browser, origin) { // the knobs sound, the switch silences them, and that is remembered
+  const context = await visitor(browser, { viewport: { width: 1280, height: 720 } }), page = await context.newPage();
+  page.on('pageerror', e => say(false, 'page error', e.message));
+  await page.addInitScript(() => {
+    window.played = 0;
+    const start = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (...a) { if (!this.loop) window.played++; return start.apply(this, a); };
+  });
+  await page.goto(origin); await page.waitForTimeout(900);
+  const spin = async () => {
+    const b = await page.locator('#style').boundingBox(), at = i => [b.x + 64 + 45 * Math.cos(i / 6), b.y + 64 + 45 * Math.sin(i / 6)], from = await page.evaluate('played');
+    await page.mouse.move(...at(0)); await page.mouse.down(); await page.waitForTimeout(200);
+    for (let i = 1; i <= 30; i++) { await page.mouse.move(...at(i)); await page.waitForTimeout(8); }
+    await page.mouse.up(); await page.waitForTimeout(60);
+    return await page.evaluate('played') - from;
+  };
+  const loud = await spin(); await page.click('#sound'); const quiet = await spin(); await page.reload(); await page.waitForTimeout(900);
+  const pressed = await page.getAttribute('#sound', 'aria-pressed'), later = await spin();
+  say(loud > 20 && quiet === 0 && pressed === 'false' && later === 0, 'the knobs sound, and the switch is remembered', { loud, quiet, later });
+  await context.close();
 }
 async function lost(browser, origin) {
   const phone = await playing(browser, origin);

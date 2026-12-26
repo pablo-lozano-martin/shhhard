@@ -27,6 +27,7 @@ body {
   --dice-x: calc(50vw - var(--dx) - var(--k) / 2 - 80px); --save-x: calc(50vw + var(--dx) + var(--k) / 2 + 80px);
   --tool-y: var(--ky);
   --by-y: calc(var(--h) - 23px - var(--lift));
+  --sound-x: calc(100vw - 30px - var(--safe-x)); --sound-y: var(--by-y); /* the bottom right corner */
   --side: 32px;                                           /* free space beside the picture */
   --top: max(32px, var(--safe-t)); --centre-from: var(--top); /* the picture may start at --top and is centred from --centre-from */
   --bottom: calc(var(--ky) - var(--k) / 2 - 40px);
@@ -39,9 +40,10 @@ body {
     --line: 7px;
     --ky: calc(var(--h) - 84px - var(--lift) - var(--k) / 2);
     --dx: min(196px, (100vw - 32px - var(--k)) / 2 - 10px);
-    --dice-x: calc(50vw - var(--dx)); --save-x: calc(50vw + var(--dx));
+    --dice-x: max(50vw - var(--dx), 67px); --save-x: min(50vw + var(--dx), 100vw - 67px); /* 67: room for the corner */
     --tool-y: calc(var(--h) - 36px - var(--lift));
     --by-y: var(--tool-y);
+    --sound-x: calc(100vw - 22px);
     --side: 16px;
     --top: max(16px, var(--safe-t));
     --centre-from: max(var(--top), min(var(--h) - 660px, 59px)); /* tall phones: a little lower, eased in so a sliding browser bar moves nothing suddenly */
@@ -63,6 +65,7 @@ body {
     --dice-x: calc(44px + var(--in)); --save-x: calc(100vw - 44px - var(--in));
     --tool-y: calc(var(--h) - 38px - var(--lift));
     --by-y: calc(var(--h) - 17px - var(--lift));
+    --sound-x: var(--save-x); --sound-y: calc(var(--safe-t) + 26px); /* the save button has the bottom corner */
     --side: calc(var(--k) + 72px + var(--in));
     --top: max(10px, var(--safe-t)); --centre-from: var(--top);
     --bottom: calc(var(--h) - 44px - var(--lift));
@@ -125,6 +128,14 @@ body {
 .tool:focus-visible { outline: 2px solid var(--ink); outline-offset: -4px }
 .tool svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.25 }
 #dice g { fill: currentColor; stroke: none }
+#sound {
+  position: absolute; left: calc(var(--sound-x) - 22px); top: calc(var(--sound-y) - 22px); width: 44px; height: 44px; padding: 0; border: 0;
+  background: none; color: var(--ink); display: grid; place-items: center; cursor: pointer; opacity: .55;
+}
+#sound svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.2; stroke-linejoin: round }
+#sound[aria-pressed=true] .cross, #sound[aria-pressed=false] .waves { display: none }
+#sound:focus-visible { outline: 2px solid var(--ink); outline-offset: -8px; opacity: 1 }
+@media (hover: hover) { #sound:hover { opacity: 1 } }
 #by {
   position: absolute; left: 50vw; top: var(--by-y); transform: translate(-50%, -50%); display: flex; white-space: nowrap;
   font: 12px/1 ui-monospace, Menlo, monospace; color: var(--ink);
@@ -139,7 +150,7 @@ body {
   #by a + a::before { content: none }
 }
 @media (max-width: 370px) { #by { font-size: 11px } }
-@media (max-width: 340px) { #by { font-size: 10px } }
+@media (max-width: 340px) { #by { font-size: 9.5px } }
 @media (max-height: 499.98px) and (orientation: landscape) { #by a { padding: 21px 0 11px } #by { transform: translate(-50%, -27px) } }
 
 /* whole pixels, so nothing is drawn between two of them */
@@ -150,6 +161,7 @@ body {
   #dice { left: round(var(--dice-x) - 22px, 1px) }
   #save { left: round(var(--save-x) - 22px, 1px) }
   .tool { top: round(var(--tool-y) - 22px, 1px) }
+  #sound { left: round(var(--sound-x) - 22px, 1px); top: round(var(--sound-y) - 22px, 1px) }
   @media (max-width: 739.98px) { body { --k: round(down, min(100px, (100vw - 90px) / 3), 2px) } }
   @media (max-height: 499.98px) and (orientation: landscape) { body { --k: round(down, max(56px, min(84px, (var(--h) - 92px - var(--lift)) / 2.6)), 2px) } }
 }

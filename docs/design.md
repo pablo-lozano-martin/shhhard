@@ -8,7 +8,7 @@ Inspired by the digital collages of Enigmatriz (@enigmatriz). The code is origin
 1. Beauty. Any point of the three controls has to stand as a piece. A treatment that only works sometimes is taken out.
 2. The photo. Its figures stay recognisable: treatments follow their outline, their size and their light.
 3. Fluidity. Every control moves in time and every style flows into the next. Nothing pops or jumps.
-4. Restraint. The screen holds the picture, three circles, a die, a save mark and a signature. No labels, menus or captions.
+4. Restraint. The screen holds the picture, three circles, a die, a save mark, a tiny sound switch and a signature. No labels, menus or captions.
 
 ## Taste, for every point of the map
 - Few flat inks, black and cream, and one loud colour that rules. Very fine grain.
@@ -31,6 +31,8 @@ Inspired by the digital collages of Enigmatriz (@enigmatriz). The code is origin
   let go. On the first visit a thin line under the picture shows how much of the models has arrived.
 - `prepare.js` reads the photo in a worker: upright, cropped to between 1:2 and 2:1, 2400 px on its long side, sharpened.
 - `pace.js` watches the time between frames and draws smaller on slow phones while something moves.
+- `sound.js` makes the knobs sound: a small notch every so much travel, in the material of each sector, a note per colour, and air that rises with
+  the speed, barely there. Dry and short: no echo. It is all worked out in the browser, stays very quiet, and sleeps when nothing moves.
 - `presets.js` holds twenty chosen combinations. The die brings one of them half the time.
 - `main.js` holds the state and one animation loop. The style sheet places everything, without script.
 

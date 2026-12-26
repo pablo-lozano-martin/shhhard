@@ -7,6 +7,7 @@ import { createPace } from './pace.js';
 import { PRESETS } from './presets.js';
 import { findFigures, isLoading, loaded, progress, warmUp } from './finder/finder.js';
 import { getReady, openPhoto } from './photo.js';
+import { createSound } from './sound.js';
 import { drawStart, pickStart } from './start.js';
 import { STOPS } from './styles.js';
 import { createWait, ownersOf } from './wait.js';
@@ -26,7 +27,7 @@ let grow = 1, growing = null;       // the look growing out of the photo, 0 to 1
 let left = null;                    // where the dots stood on the start screen, while the first artwork grows
 const density = () => Math.min(2, devicePixelRatio || 1), pixels = (scale = 1) => [box.w, box.h].map(v => Math.round(v * density() * scale));
 
-const pace = createPace(), wait = createWait($('#cells'), $('#letters'));
+const sound = createSound($('#sound')), pace = createPace(), wait = createWait($('#cells'), $('#letters'));
 const art = createArt($('#art'), { first: () => mode === 'empty' ? { sx: HOME.style[0], sy: -HOME.style[1], fx: 0, fy: 0 } : look(), redraw: () => render(), gone: gone => showOriginal(gone && !!photo, 'gone') });
 const knobs = Object.fromEntries(Object.entries(pickStart()).map(([name, home]) => [name, createKnob($('#' + name), home, {
   ready: () => mode !== 'wait', still: () => calm.matches,
@@ -50,6 +51,7 @@ function tick(now) {
       if (grow === 1) growing = left = null; else more = true;
     }
     for (const knob of each) more = knob.step(now) || more;
+    if (mode !== 'wait') for (const name in knobs) sound.move(name, knobs[name].value, now);
     render(pace.scale);
     clearTimeout(sharpen);
     if (more) requestFrame();
@@ -116,7 +118,7 @@ async function open(picture) {
   waiting?.stop();
   waiting = job; opening = null;
 
-  letGo();
+  letGo(); sound.forget();
   const old = photo, was = frame.getBoundingClientRect();
   if (mode === 'empty') { // the dots will glide from the start look to the opening one
     left = values(); start.remove();
@@ -257,4 +259,5 @@ drawDiscs();
 render();
 await painted();
 art.build();
+setTimeout(sound.prepare, 300);
 if (!navigator.connection?.saveData) setTimeout(warmUp, 600); // the models start coming in while the person is still choosing
