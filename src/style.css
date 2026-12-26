@@ -1,0 +1,156 @@
+/* Every place and size is worked out here, from the window alone, so a resize or a turned phone needs no script and cannot lag.
+   --r, the picture's width over height, is the only number that comes from the script. */
+:root {
+  --bg: #dedbd5; --ink: #141312;
+  --w: 100vw; --h: 100vh;
+  --safe-t: env(safe-area-inset-top, 0px); --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-x: max(env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
+}
+@supports (height: 100dvh) { :root { --h: 100dvh } }
+
+* { box-sizing: border-box; margin: 0 }
+html, body {
+  position: fixed; inset: 0; width: 100%; height: 100%; overflow: hidden; overscroll-behavior: none;
+  background: var(--bg); touch-action: manipulation; -webkit-text-size-adjust: 100%; text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none;
+}
+
+/* ---------- layout: computers and tablets ---------- */
+body {
+  --k: 128px;                                             /* a knob */
+  --line: 14px;                                           /* how far its cross sticks out */
+  --lift: max(0px, var(--safe-b) - 14px);                 /* everything moves up for the home bar */
+  --ky: calc(var(--h) - 62px - var(--lift) - var(--k) / 2); /* the row of knobs */
+  --style-y: var(--ky); --form-y: var(--ky);
+  --dx: 196px;                                            /* from the middle to the outer knobs */
+  --form-x: 50vw;
+  --dice-x: calc(50vw - var(--dx) - var(--k) / 2 - 80px); --save-x: calc(50vw + var(--dx) + var(--k) / 2 + 80px);
+  --tool-y: var(--ky);
+  --by-y: calc(var(--h) - 23px - var(--lift));
+  --side: 32px;                                           /* free space beside the picture */
+  --top: max(32px, var(--safe-t)); --centre-from: var(--top); /* the picture may start at --top and is centred from --centre-from */
+  --bottom: calc(var(--ky) - var(--k) / 2 - 40px);
+}
+
+/* ---------- layout: phones held upright, and anything too narrow for the row above ---------- */
+@media (max-width: 739.98px) {
+  body {
+    --k: min(100px, (100vw - 90px) / 3);
+    --line: 7px;
+    --ky: calc(var(--h) - 84px - var(--lift) - var(--k) / 2);
+    --dx: min(196px, (100vw - 32px - var(--k)) / 2 - 10px);
+    --dice-x: calc(50vw - var(--dx)); --save-x: calc(50vw + var(--dx));
+    --tool-y: calc(var(--h) - 36px - var(--lift));
+    --by-y: var(--tool-y);
+    --side: 16px;
+    --top: max(16px, var(--safe-t));
+    --centre-from: max(var(--top), min(var(--h) - 660px, 59px)); /* tall phones: a little lower, eased in so a sliding browser bar moves nothing suddenly */
+    --bottom: calc(var(--ky) - var(--k) / 2 - 44px);
+  }
+}
+
+/* ---------- layout: phones lying down, two knobs left of the picture and one right ---------- */
+@media (max-height: 499.98px) and (orientation: landscape) {
+  body {
+    --in: max(0px, var(--safe-x) - 18px);                 /* clear of the notch */
+    --lift: max(0px, var(--safe-b) - 8px);
+    --k: max(56px, min(84px, (var(--h) - 92px - var(--lift)) / 2.6));
+    --line: 14px;
+    --ky: min(var(--h) / 2, var(--h) - 74px - var(--lift) - var(--k) * 1.3);
+    --style-y: calc(var(--ky) - var(--k) * .8); --form-y: calc(var(--ky) + var(--k) * .8);
+    --dx: calc(50vw - 36px - var(--in) - var(--k) / 2);
+    --form-x: calc(50vw - var(--dx));
+    --dice-x: calc(44px + var(--in)); --save-x: calc(100vw - 44px - var(--in));
+    --tool-y: calc(var(--h) - 38px - var(--lift));
+    --by-y: calc(var(--h) - 17px - var(--lift));
+    --side: calc(var(--k) + 72px + var(--in));
+    --top: max(10px, var(--safe-t)); --centre-from: var(--top);
+    --bottom: calc(var(--h) - 44px - var(--lift));
+  }
+}
+
+/* ---------- the picture ---------- */
+#frame {
+  --r: 1;
+  --pw: min(100vw - 2 * var(--side), (var(--bottom) - var(--top)) * var(--r)); --ph: calc(var(--pw) / var(--r));
+  --py: clamp(var(--top), (var(--centre-from) + var(--bottom) - var(--ph)) / 2, var(--bottom) - var(--ph));
+  position: absolute; padding: 0; border: 0; background: none; color: var(--ink); cursor: pointer;
+  width: var(--pw); height: var(--ph); left: calc(50vw - var(--pw) / 2); top: var(--py);
+  transform-origin: 0 0; outline: 0 solid var(--ink); -webkit-touch-callout: none;
+}
+#frame canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block }
+#cells, #original, #letters { visibility: hidden }
+#cells.on, #original.on, #letters.on { visibility: visible }
+#measure { /* only while the models come in, on the first visit: how much of them is here */
+  position: absolute; left: 0; top: calc(100% + 10px); width: 100%; height: 1px; background: var(--ink);
+  transform: scaleX(var(--share, 0)); transform-origin: 0 50%; opacity: 0; transition: opacity .4s; pointer-events: none;
+}
+#measure.on { opacity: 1 }
+#start svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: var(--ink) }
+.arrow { transition: transform .25s }
+.over .arrow { transform: translateY(-2px) }
+@media (hover: hover) { #frame:hover .arrow { transform: translateY(-2px) } }
+#frame:focus-visible, .over #frame { outline: 2px solid var(--ink); outline-offset: 5px }
+
+/* ---------- knobs ---------- */
+.knob {
+  position: absolute; left: calc(var(--x) - var(--k) / 2); top: calc(var(--y) - var(--k) / 2); width: var(--k); height: var(--k);
+  cursor: grab; touch-action: none; -webkit-touch-callout: none;
+}
+#style { --x: calc(50vw - var(--dx)); --y: var(--style-y) }
+#form { --x: var(--form-x); --y: var(--form-y) }
+#colour { --x: calc(50vw + var(--dx)); --y: var(--ky) }
+.knob.held { cursor: grabbing }
+.knob::before { content: ""; position: absolute; inset: -16px; border-radius: 50% } /* room for a thumb */
+.knob canvas { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 50%; box-shadow: 0 0 0 1px var(--ink) }
+#colour canvas { image-rendering: pixelated }
+.knob i { position: absolute; background: var(--ink); pointer-events: none }
+.knob .h { height: 1px; left: calc(-1 * var(--line)); right: calc(-1 * var(--line)); top: calc(50% - .5px) }
+.knob .v { width: 1px; top: calc(-1 * var(--line)); bottom: calc(-1 * var(--line)); left: calc(50% - .5px) }
+.knob input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; pointer-events: none }
+.dot { position: absolute; inset: 0; pointer-events: none; will-change: transform } /* as big as the knob, so percentages of itself are knob units */
+.dot b { position: absolute; left: 50%; top: 50%; width: 20px; height: 20px; margin: -10px; border-radius: 50%; background: #fff; border: 1.5px solid var(--ink) }
+.knob :focus-visible ~ .dot b { box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--ink) }
+@media (max-width: 739.98px) { .knob::before { inset: -16px -9px } } /* neighbours are close: thumbs' room must not overlap */
+@media (max-height: 499.98px) and (orientation: landscape) { .knob::before { inset: -8px -16px } }
+
+/* ---------- dice, save, signature ---------- */
+.tool {
+  position: absolute; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: var(--ink);
+  display: grid; place-items: center; cursor: pointer; transition: opacity .4s;
+}
+#dice { left: calc(var(--dice-x) - 22px); top: calc(var(--tool-y) - 22px) }
+#save { left: calc(var(--save-x) - 22px); top: calc(var(--tool-y) - 22px) }
+.tool[disabled] { opacity: 0; pointer-events: none }
+.tool:focus-visible { outline: 2px solid var(--ink); outline-offset: -4px }
+.tool svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.25 }
+#dice g { fill: currentColor; stroke: none }
+#by {
+  position: absolute; left: 50vw; top: var(--by-y); transform: translate(-50%, -50%); display: flex; white-space: nowrap;
+  font: 12px/1 ui-monospace, Menlo, monospace; color: var(--ink);
+}
+#by a { padding: 16px 0; color: inherit; opacity: .55; text-decoration: none }
+#by a + a::before { content: "-"; padding: 0 1ch }
+#by a:hover { opacity: 1 }
+#by a:focus-visible { outline: 2px solid var(--ink); outline-offset: -6px; opacity: 1 }
+@media (max-width: 739.98px) and (orientation: portrait), (max-width: 499.98px) { /* between the dice and the save button: one under the other */
+  #by { flex-direction: column; align-items: center }
+  #by a { padding: calc((22px - 1em) / 2) 0 }
+  #by a + a::before { content: none }
+}
+@media (max-width: 370px) { #by { font-size: 11px } }
+@media (max-width: 340px) { #by { font-size: 10px } }
+@media (max-height: 499.98px) and (orientation: landscape) { #by a { padding: 21px 0 11px } #by { transform: translate(-50%, -27px) } }
+
+/* whole pixels, so nothing is drawn between two of them */
+@supports (width: round(1.5px, 1px)) {
+  body { --k: round(down, 128px, 2px) }
+  #frame { width: round(var(--pw), 1px); height: round(var(--ph), 1px); left: round(50vw - round(var(--pw), 1px) / 2, 1px); top: round(var(--py), 1px) }
+  .knob { left: round(var(--x) - var(--k) / 2, 1px); top: round(var(--y) - var(--k) / 2, 1px) }
+  #dice { left: round(var(--dice-x) - 22px, 1px) }
+  #save { left: round(var(--save-x) - 22px, 1px) }
+  .tool { top: round(var(--tool-y) - 22px, 1px) }
+  @media (max-width: 739.98px) { body { --k: round(down, min(100px, (100vw - 90px) / 3), 2px) } }
+  @media (max-height: 499.98px) and (orientation: landscape) { body { --k: round(down, max(56px, min(84px, (var(--h) - 92px - var(--lift)) / 2.6)), 2px) } }
+}
+@media (prefers-reduced-motion: reduce) { .tool, .arrow { transition: none } }

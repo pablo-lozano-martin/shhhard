@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#dedbd5">
+<title>shhhard</title>
+<meta name="description" content="Give it a photo. It becomes a digital artwork.">
+<link rel="canonical" href="https://shhhard.pablozano.com/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://shhhard.pablozano.com/">
+<meta property="og:title" content="shhhard">
+<meta property="og:description" content="Give it a photo. It becomes a digital artwork.">
+<meta property="og:image" content="https://shhhard.pablozano.com/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:creator" content="@sweetslop">
+<link rel="icon" href="/icon.svg">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="stylesheet" href="/src/style.css">
+<script type="module" src="/src/main.js"></script>
+
+<button id="frame" aria-label="Choose a photo">
+  <canvas id="art"></canvas>
+  <canvas id="cells"></canvas>
+  <canvas id="original"></canvas>
+  <canvas id="letters"></canvas>
+  <i id="measure" aria-hidden="true"></i>
+  <span id="start"><canvas></canvas><svg viewBox="-45 -45.5 210 210" aria-hidden="true"><path class="arrow" d="M60 33 78 51H70L64 45V69H56V45L50 51H42z"/><path d="M40 66h8v12h24V66h8v20H40z"/></svg></span>
+</button>
+
+<button id="dice" class="tool" aria-label="Random combination" disabled>
+  <svg viewBox="0 0 22 22" aria-hidden="true"><rect x="3.5" y="3.5" width="15" height="15" rx="3"/><g></g></svg>
+</button>
+
+<div class="knob" id="style" role="group" aria-label="Style">
+  <canvas></canvas><i class="h"></i><i class="v"></i>
+  <input type="range" min="-100" max="100" value="0" aria-label="Style, horizontal">
+  <input type="range" min="-100" max="100" value="0" aria-label="Style, vertical" aria-orientation="vertical" tabindex="-1">
+  <span class="dot"><b></b></span>
+</div>
+<div class="knob" id="form" role="group" aria-label="Form">
+  <canvas></canvas><i class="h"></i><i class="v"></i>
+  <input type="range" min="-100" max="100" value="0" aria-label="Form, horizontal">
+  <input type="range" min="-100" max="100" value="0" aria-label="Form, vertical" aria-orientation="vertical" tabindex="-1">
+  <span class="dot"><b></b></span>
+</div>
+
+<button id="save" class="tool" aria-label="Save the picture" disabled>
+  <svg viewBox="0 0 22 22" aria-hidden="true"><path d="M11 3v11M6.5 9.5 11 14l4.5-4.5M4 18.5h14"/></svg>
+</button>
+
+<div class="knob" id="colour" role="group" aria-label="Colour">
+  <canvas></canvas><i class="h"></i><i class="v"></i>
+  <input type="range" min="-100" max="100" value="0" aria-label="Colour, horizontal">
+  <input type="range" min="-100" max="100" value="0" aria-label="Colour, vertical" aria-orientation="vertical" tabindex="-1">
+  <span class="dot"><b></b></span>
+</div>
+
+<p id="by">
+  <a href="https://x.com/sweetslop" target="_blank" rel="noopener">made by @sweetslop</a>
+  <a href="https://x.com/enigmatriz" target="_blank" rel="noopener">inspired by @enigmatriz</a>
+</p>
+<input id="file" type="file" accept="image/*" hidden>
+</html>

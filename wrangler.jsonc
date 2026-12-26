@@ -1,0 +1,8 @@
+{
+  "name": "shhhard",
+  "compatibility_date": "2026-03-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "shhhard.pablozano.com", "custom_domain": true }],
+  "assets": { "directory": "./dist", "not_found_handling": "none" }
+}

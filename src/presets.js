@@ -1,0 +1,23 @@
+// Combinations chosen by eye for the dice. Each knob: degrees clockwise from the top, and distance from the centre.
+export const PRESETS = [
+  { style: [0, 0.9], form: [0, 0], colour: [60, 0.8] },
+  { style: [18, 0.9], form: [0, 0], colour: [300, 0.8] },
+  { style: [34, 0.9], form: [0, 0], colour: [120, 0.9] },
+  { style: [54, 0.95], form: [0, 0], colour: [0, 0.9] },
+  { style: [54, 0.95], form: [0, 0], colour: [120, 0.9] },
+  { style: [102, 0.85], form: [0, 0], colour: [0, 0.8] },
+  { style: [131, 0.95], form: [0, 0], colour: [60, 0.85] },
+  { style: [186, 0.9], form: [0, 0], colour: [240, 0.85] },
+  { style: [216, 0.95], form: [0, 0], colour: [0, 0.9] },
+  { style: [250, 0.9], form: [0, 0], colour: [120, 0.8] },
+  { style: [54, 0.95], form: [0, 0.8], colour: [300, 0.9] },
+  { style: [186, 0.9], form: [0, 0.75], colour: [0, 0.85] },
+  { style: [186, 0.9], form: [180, 0.7], colour: [300, 0.85] },
+  { style: [0, 0], form: [0, 0.8], colour: [180, 0.95] },
+  { style: [54, 0.95], form: [270, 0.8], colour: [60, 0.85] },
+  { style: [0, 0.9], form: [270, 0.8], colour: [120, 0.8] },
+  { style: [102, 0.85], form: [270, 0.8], colour: [60, 0.85] },
+  { style: [34, 0.9], form: [270, 0.8], colour: [300, 0.85] },
+  { style: [0, 0.9], form: [0, 0.8], colour: [0, 0.85] },
+  { style: [216, 0.95], form: [0, 0.8], colour: [60, 0.9] },
+];
