@@ -1,6 +1,6 @@
 import { palette as inksAt } from '../palette.js';
 // ---------------------------------------------------------------- the engine
-// Shhh.create(canvas) -> { expect(photo), setPhoto(photo, mask, figures), draw({ sx, sy, fx, fy, px, py, w, h, grow, wild, cast, turn }), ready, gl }. See API.md
+// Shhh.create(canvas) -> { expect(photo), setPhoto(photo, mask, figures), draw({ sx, sy, fx, fy, px, py, w, h, grow, wild, cast, turn, lighter }), ready, gl }. See API.md
 // sx,sy STYLE, fx,fy FORM: discs, -1..1, y DOWN (north = -1). px,py COLOUR: 0..1, y down. w: pixels wide; the height follows the photo.
 // STYLE is a rim of stations (Shhh.stations, see below). One construction, its numbers travel between them.
 // FORM acts on what everything shares. What there is to know about a photo is worked out in reader.js.
@@ -513,6 +513,7 @@ void main(){
 
     // ---- SHADERS. One text; what a look may need is told apart by FLAGS, constants, so that whatever is not used falls away: a shader pays for everything written in it, used or not
     // Light ones hold what one part of the rim needs, wide ones can draw anything. They are made one at a time, while nothing moves, and the lightest finished one draws: the picture is the same
+    // The card cannot draw while it finishes one, and that takes a phone a good while. So the wide ones are made once, and light ones only where the wide ones are too slow
     // Nothing is asked of the card before it has finished: asking is what would stop the page
     const programs = new Map(), parallel = gl.getExtension('KHR_parallel_shader_compile'), told = {}; let U = {}, now = null;
     // the two stations around an angle, and how far between them
@@ -547,10 +548,12 @@ void main(){
     let missed = null, last = first; // a look that came before its shader: it is drawn when that is finished. And the last one asked for: the next photo waits for its shader, or, when no look is known, for the one that draws all
     // the lightest finished shader that has all these flags
     function lightest(several, flags) { let best = null; for (const p of programs.values()) if (p.is && p.several == several && !(flags & ~p.flags) && (!best || p.weight < best.weight)) best = p; return best?.is; }
-    // while nothing has moved for a moment: the shader for this part of the rim, then those the next touch may ask for
+    // nothing has moved for a while
+    const STILL = 700; let moved = -STILL; const still = async () => { for (let ms; !gone && (job || (ms = moved + STILL - performance.now()) > 0);) await nap(job ? 200 : ms); };
+    // when it rests: the shader for this part of the rim, then those the next touch may ask for
     let resting = 0;
     function prepare(several, arc, flags) { clearTimeout(resting); if (!parallel) return; const at = n => rimFlags(list[(arc + n + list.length) % list.length], list[(arc + n + 1) % list.length], several), here = at(0);
-      const mine = resting = setTimeout(async () => { for (const f of [here | flags, here, here | FORM, here | QUIET, at(1), at(-1)]) { if (mine != resting || gone || job) return; if (programs.size < 40 || f == (here | flags)) { const news = !programs.has(several * (ALL + 1) + f); await program(several, f); if (news) await nap(300); } } }, 250); }
+      const mine = resting = setTimeout(async () => { for (const f of [here | flags, here, here | FORM, here | QUIET, at(1), at(-1)]) { if (mine != resting || gone || job) return; if (programs.size < 40 || f == (here | flags)) { const news = !programs.has(several * (ALL + 1) + f); await program(several, f); if (news) await still(); } } }, STILL); }
     const arr = (k, n, v, t = 'fv') => { const f = 'uniform' + n + t; told[k] = [f, v]; if (U[k]) gl[f](U[k], v); }, set = (k, ...v) => arr(k, v.length, v), seti = (k, ...v) => arr(k, v.length, v, 'iv');
 
     // ---- TEXTURES. mode: 0 as they are, 1 smooth, 2 smooth at every size
@@ -570,7 +573,9 @@ void main(){
       let o; if (crew) try { o = (await crew.all.ask({ letters: [d, w, h] }, [d.buffer])).letters; crew?.all.tell({ rehearse: 'all' }); } catch { away = false; crew?.end(); crew = null; } o ||= (await readerHere()).lettersOf(d.length ? d : y.getImageData(0, 0, w, h).data, w, h); if (!gone) tex('tA', 1, byte([w, h, o]));
     })();
     const ready = Promise.all([parallel && last ? warm(last, 0) : program(0, ALL, true), letters]).then(() => !gone && [...programs.values()].some(p => p.is));
-    ready.then(async ok => { if (ok && parallel) for (const step of [() => program(0, ALL & ~FORM), () => warm(last || {}, 1), () => program(1, ALL & ~FORM), () => program(0, ALL), () => program(1, ALL)]) { while (job && !gone) await nap(200); if (gone) return; await step(); await rest(); } }).catch(() => {});
+    // the rest of the set, once: first what the photo on the canvas can ask for
+    ready.then(async ok => { if (!ok || !parallel) return; const left = [[0, ALL & ~FORM], [1], [1, ALL & ~FORM], [0, ALL], [1, ALL]];
+      while (left.length) { await still(); if (gone) return; const mine = F ? +(F.nf > 1) : left[0][0], at = Math.max(0, left.findIndex(k => k[0] == mine)), [[several, flags]] = left.splice(at, 1); await (flags ? program(several, flags) : warm(last || {}, several)); await rest(); } }).catch(() => {});
 
     // ---- A PHOTO ARRIVES. The one before stays on the canvas until everything about the new one is in place
     let F = null, job = null;
@@ -599,9 +604,9 @@ void main(){
 
     const mixOf = (c, a, b) => { let n = 0, d = 0; for (let i = 0; i < 3; i++) { n += (c[i] - a[i]) * (b[i] - a[i]); d += (b[i] - a[i]) ** 2; } return clamp(n / (d || 1)); };
     const KEYS = ['pap', 'let', 'flat', 'g1', 'g2', 'gty', 'body', 'warm', 'til', 'ec', 'sh', 'gr', 'cp', 'th', 'glow', 'ch', 'pr', 'blk', 'tin', 'pat'];
-    /** Draws the photo at w by h. Before the first photo is in place it does nothing. */
+    /** Draws the photo at w by h. lighter: drawing is slow here and a finger may go on from this look, so a light shader is worth making. Before the first photo is in place it does nothing. */
     function draw(look) {
-      if (!F || gone) return; last = look; missed = null; const { sx = 0, sy = 0, fx = 0, fy = 0, px = .5, py = .5, w = cv.width, h, grow = 1, wild = 1, cast = 1, turn = 0 } = look, H = h || Math.round(w * F.asp); if (cv.width != w || cv.height != H) { cv.width = w; cv.height = H; } gl.viewport(0, 0, w, H);
+      if (!F || gone) return; last = look; missed = null; moved = performance.now(); const { sx = 0, sy = 0, fx = 0, fy = 0, px = .5, py = .5, w = cv.width, h, grow = 1, wild = 1, cast = 1, turn = 0, lighter = false } = look, H = h || Math.round(w * F.asp); if (cv.width != w || cv.height != H) { cv.width = w; cv.height = H; } gl.viewport(0, 0, w, H);
       const gw = ss(0, 1, grow), sa = even(EVEN.style, RIM, deg(sx, sy)), r = reach(EVEN.styleR, RIM, sa, Math.min(1, Math.hypot(sx, sy)) * gw), q = rim(sa), am = Math.min(1.12, Math.min(1, r / .85) * wild), V = Object.fromEntries(KEYS.map(k => [k, am * mix((q.a.v || {})[k] || 0, (q.b.v || {})[k] || 0, q.t)])),  A4 = form(fx, fy, gw * wild), fr = Math.max(...A4), [flame, tone, edge, drip] = A4;
       const bands = q.a.bands && q.b.bands ? 1 : 0, tb = bands ? mix(q.a.t, q.b.t, q.t) : 0; const line = k => mix(q.a[k] || 0, q.b[k] || 0, q.t); if (tb < 0) V.gr = am * ss(0, .3, -tb); set('mixF', bands, am); set('mixB', tb, bands ? line('b') : .5); set('kFar', F.far * w);
       set('V1', 0, 0, V.flat, V.gty); V.body = clamp(V.ec > 0 ? V.body * 1.6 - .6 : V.body * 1.8); set('V2', V.body, V.warm, V.til, V.ec); set('V3', 0, V.gr, 0, 0); set('V4', V.glow, V.ch, bands ? line('over') : 0, bands ? line('tear') : 0); set('V5', V.pr, V.blk, 0, 0); set('uPrint', printAt(F.print, clamp(V.pr)), ...F.print.lean); set('uEdge', clamp(Math.max(V.flat, V.pr, V.gr, bands ? am * (1 - line('over')) : 0) * 3)); { const h = Math.atan2(py - .5, px - .5) + .9; set('uCool', Math.cos(h), Math.sin(h)); } set('fo', flame, drip); set('uLtr', clamp(.16 + .6 * V.pap * V.let));
@@ -631,7 +636,7 @@ void main(){
       { const some = k => parts.some(p => p[k] > 0), on = (...a) => +a.some(Boolean), til = V.til > 0, pat = some('pat'), dress = some('dress');
         set('uUse', on(bands, til, pat, some('let') && some('pap'), some('gold'), some('fw')), on(til, pat, some('pap'), dress, some('acc')), on(til, pat, dress));
         const form = (flame + drip > 0 ? FORM : 0) | (tone + edge > 0 ? QUIET : 0), several = nf > 1 ? 1 : 0;
-        const need = form | bodyFlags(some) | (bands ? BANDS : 0) | (V.ec > 0 ? ECHO : 0) | (til ? TILES : 0) | (ghosts || tb > 0 ? TWINS : 0); let p = lightest(several, need); if (!p) { missed = look; program(several, rimFlags(q.a, q.b, several) | form, true); p = lightest(several, need & ~FORM); } prepare(several, list.indexOf(q.a), form); if (!p) return; use(p); }
+        const need = form | bodyFlags(some) | (bands ? BANDS : 0) | (V.ec > 0 ? ECHO : 0) | (til ? TILES : 0) | (ghosts || tb > 0 ? TWINS : 0); let p = lightest(several, need); if (!p) { missed = look; program(several, form & FORM ? ALL : ALL & ~FORM, true); p = lightest(several, need & ~FORM); } if (lighter) prepare(several, list.indexOf(q.a), form); else { clearTimeout(resting); resting = 0; } if (!p) return; use(p); }
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
     return { ready, expect: photo => { expect(photo); }, setPhoto, warm, draw, gl };

@@ -123,11 +123,13 @@ async function flow(browser, origin, name) {
   await quick(browser, origin, name);                 // these measure time: one after the other, alone
   if (name === 'chrome') { await fingers(browser, origin); await own(browser, origin); }
   await computer(browser, origin, name);
-  await Promise.all([visits, shapes, touches, lost, odd, sounds].map(part => part(browser, origin, name)));
+  await Promise.all([visits, shapes, touches, lost, odd, sounds, throws].map(part => part(browser, origin, name)));
 }
 const PHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true };
 const watch = () => { // counts drawings per frame and keeps the engine's context at hand
-    window.draws = 0;
+    window.draws = 0; window.made = 0; window.madeAt = 0; // made: shaders
+    const link = WebGL2RenderingContext.prototype.linkProgram;
+    WebGL2RenderingContext.prototype.linkProgram = function (...a) { made++; madeAt = performance.now(); return link.apply(this, a); };
     const draw = WebGL2RenderingContext.prototype.drawArrays;
     WebGL2RenderingContext.prototype.drawArrays = function (...a) { if (this.canvas.id === 'art') { window.draws++; window.art = this; } return draw.apply(this, a); };
     navigator.canShare = () => true;
@@ -239,7 +241,16 @@ async function touches(browser, origin) {
   const before = await dot('style'); await phone.tap('#dice'); await phone.waitForTimeout(400); const rolled = await dot('style'); say(Math.hypot(before[0] - rolled[0], before[1] - rolled[1]) > .3, 'dice');
   await phone.context().close();
 }
-async function sounds(browser, origin) { // the knobs sound, the switch silences them, and that is remembered
+async function throws(browser, origin) { // making a shader stops the picture, so a throw must never set one off
+  const page = await playing(browser, origin);
+  await page.waitForFunction(() => performance.now() - madeAt > 4000, null, { timeout: 40000 });
+  const before = await page.evaluate('made');
+  for (let i = 0; i < 12; i++) { await page.tap('#dice'); await page.waitForTimeout(i % 3 ? 450 : 1100); }
+  const after = await page.evaluate('made');
+  say(before > 0 && after === before, 'the die never sets off a new shader', { before, after });
+  await page.context().close();
+}
+async function sounds(browser, origin) { // the knobs sound, a throw of the die sounds once, the switch silences both, and that is remembered
   const context = await visitor(browser, { viewport: { width: 1280, height: 720 } }), page = await context.newPage();
   page.on('pageerror', e => say(false, 'page error', e.message));
   await page.addInitScript(() => {
@@ -248,6 +259,7 @@ async function sounds(browser, origin) { // the knobs sound, the switch silences
     AudioBufferSourceNode.prototype.start = function (...a) { if (!this.loop) window.played++; return start.apply(this, a); };
   });
   await page.goto(origin); await page.waitForTimeout(900);
+  await open(page, PHOTO); await page.waitForTimeout(1200); // the die needs a picture
   const spin = async () => {
     const b = await page.locator('#style').boundingBox(), at = i => [b.x + 64 + 45 * Math.cos(i / 6), b.y + 64 + 45 * Math.sin(i / 6)], from = await page.evaluate('played');
     await page.mouse.move(...at(0)); await page.mouse.down(); await page.waitForTimeout(200);
@@ -255,7 +267,10 @@ async function sounds(browser, origin) { // the knobs sound, the switch silences
     await page.mouse.up(); await page.waitForTimeout(60);
     return await page.evaluate('played') - from;
   };
-  const loud = await spin(); await page.click('#sound'); const quiet = await spin(); await page.reload(); await page.waitForTimeout(900);
+  const roll = async () => { const from = await page.evaluate('played'); await page.click('#dice'); await page.waitForTimeout(500); return await page.evaluate('played') - from; };
+  const loud = await spin(), thrown = await roll(), after = await spin();
+  say(thrown === 1 && after > 20, 'a throw of the die is one sound, and a drag after it still makes many', { thrown, after });
+  await page.click('#sound'); const quiet = await spin() + await roll(); await page.reload(); await page.waitForTimeout(900);
   const pressed = await page.getAttribute('#sound', 'aria-pressed'), later = await spin();
   say(loud > 20 && quiet === 0 && pressed === 'false' && later === 0, 'the knobs sound, and the switch is remembered', { loud, quiet, later });
   await context.close();

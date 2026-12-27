@@ -1,5 +1,6 @@
 // What the knobs sound like: small notches as a dot travels, each sector of the style knob in its own material, a note for each
-// colour, and a little air that rises with the speed. All of it is worked out here, once; there are no files to load.
+// colour, a little air that rises with the speed, and one knock for a throw of the die. All of it is worked out here, once; there are
+// no files to load.
 import { sectorAt } from './styles.js';
 
 const LEVEL = .5;                                            // everything goes through this one
@@ -34,6 +35,7 @@ const NOTCHES = { // dry and short: they end before the next one comes
   blocks() { let v = 0; return record(.028, both((s, i) => { if (i % 7 === 0) v = .32 * Math.sign(Math.sin(TAU * 740 * s)) * Math.exp(-s / .009); return v; }, click(2600, .4))); },
   form: () => record(.04, both(s => .85 * Math.sin(TAU * (255 * s + 1200 * s * s)) * Math.exp(-s / .01), click(2100, .5))),
   colour: () => record(.09, both(ring([[587, .65, .022], [1620, .13, .01], [3170, .03, .005]]), click(5200, .2))),
+  die: () => record(.04, both(ring([[470, .75, .0065], [1180, .4, .004], [2300, .14, .0022]]), click(2900, .25))), // a small die on wood
 };
 NOTCHES.tiles = NOTCHES.blocks;
 function air() { // softer than white noise, its end blended into its beginning
@@ -48,7 +50,7 @@ function air() { // softer than white noise, its end blended into its beginning
 /** The sound of the knobs and its switch. The switch is remembered. */
 export function createSound(button) {
   const notches = {}, pause = () => new Promise(done => setTimeout(done, 30));
-  let on = true, audio = null, preparing = null, out, wind, last = {}, hush = 0, sleep = 0;
+  let on = true, audio = null, preparing = null, out, wind, die = null, last = {}, hush = 0, sleep = 0;
   try { on = localStorage.getItem('sound') !== 'off'; } catch { /* no storage: on */ }
   const show = () => button.setAttribute('aria-pressed', on);
 
@@ -85,8 +87,15 @@ export function createSound(button) {
   }
   function play(name, notch, speed, loud, after) {
     const list = notches[notch], source = new AudioBufferSourceNode(audio, { buffer: list[random() * list.length | 0], playbackRate: speed });
-    source.connect(new GainNode(audio, { gain: loud })).connect(out[name]);
+    const gain = new GainNode(audio, { gain: loud });
+    source.connect(gain).connect(out[name]);
     source.start(audio.currentTime + after);
+    return { source, gain };
+  }
+  function knock() { // one die at a time: the one still sounding fades out in a few ms, then the new one lands
+    const now = audio.currentTime;
+    if (die) { die.gain.gain.setTargetAtTime(0, now, .0015); die.source.stop(now + .008); }
+    die = play('form', 'die', .94 + .12 * random(), .11 * (.9 + .2 * random()), die ? .008 : 0); // from the middle, like the form knob
   }
   function notch(name, x, y, fast, after) {
     const loud = (.085 + .045 * fast ** .8) * (.85 + .3 * random()), reach = Math.hypot(x, y), angle = angleOf(x, y);
@@ -107,11 +116,18 @@ export function createSound(button) {
   return {
     /** Opening the audio takes a moment: better before the first touch than during it. */
     prepare,
-    /** A dot is here now. */
-    move(name, [x, y], now) {
+    /** The die has been thrown. Audio that was asleep gets a moment to wake; later than that, the knock would be out of place. */
+    roll() {
+      if (!on || !audio) return;
+      if (audio.state === 'running') return knock();
+      const asked = performance.now();
+      audio.resume().then(() => { if (on && audio.state === 'running' && performance.now() - asked < 150) knock(); }).catch(() => {});
+    },
+    /** A dot is here now. A silent one is only remembered, so that the next drag starts from where it is. */
+    move(name, [x, y], now, silent) {
       const was = last[name], here = last[name] = { x, y, now, gone: was?.gone || 0 };
       const far = was ? Math.hypot(x - was.x, y - was.y) : 0;
-      if (!far || !on || audio?.state !== 'running') return;
+      if (!far || silent || !on || audio?.state !== 'running') return;
       const fast = clamp(far / clamp(now - was.now, 8, 34) * 1000 / 2.6);
       here.gone += far;
       const count = Math.floor(here.gone / NOTCH[name]), few = Math.min(3, count); // a quick hand passes several in one frame

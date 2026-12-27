@@ -31,13 +31,15 @@ const sound = createSound($('#sound')), pace = createPace(), wait = createWait($
 const art = createArt($('#art'), { first: () => mode === 'empty' ? { sx: HOME.style[0], sy: -HOME.style[1], fx: 0, fy: 0 } : look(), redraw: () => render(), gone: gone => showOriginal(gone && !!photo, 'gone') });
 const knobs = Object.fromEntries(Object.entries(pickStart()).map(([name, home]) => [name, createKnob($('#' + name), home, {
   ready: () => mode !== 'wait', still: () => calm.matches,
-  moved: () => { if (growing && knobs[name].held) growing.ms = Math.min(growing.ms, performance.now() - growing.start + 120); requestFrame(); },
+  moved: () => { byHand = true; if (growing && knobs[name].held) growing.ms = Math.min(growing.ms, performance.now() - growing.start + 120); requestFrame(); },
 })]));
 const each = Object.values(knobs), letGo = () => { for (const knob of each) knob.letGo(); };
 
 /* ---------- one drawing per frame ---------- */
 let asked = 0, changed = false, drew = false, sharpen = 0;
 const anyHeld = () => each.some(knob => knob.held);
+let thrown = false; // the die is moving the knobs: it has made its own sound, so they make none
+let byHand = false; // the last to move something was a finger or a key, not the die
 function requestFrame() { changed = true; asked ||= requestAnimationFrame(tick); }
 function tick(now) {
   asked = 0;
@@ -50,8 +52,10 @@ function tick(now) {
       grow = ease(share(now, growing.start, growing.ms));
       if (grow === 1) growing = left = null; else more = true;
     }
-    for (const knob of each) more = knob.step(now) || more;
-    if (mode !== 'wait') for (const name in knobs) sound.move(name, knobs[name].value, now);
+    let gliding = false; // any knob still going on without a finger
+    for (const knob of each) { const going = knob.step(now); more ||= going; gliding ||= going && !knob.held; }
+    if (mode !== 'wait') for (const name in knobs) sound.move(name, knobs[name].value, now, thrown && !knobs[name].held);
+    thrown &&= gliding;
     render(pace.scale);
     clearTimeout(sharpen);
     if (more) requestFrame();
@@ -63,7 +67,7 @@ function tick(now) {
 function render(scale = 1) {
   for (const name in knobs) knobs[name].show(mode === 'wait' ? 0 : knobs[name].held ? 1 : grow, left?.[name]);
   if (mode === 'empty') drawStart(start.querySelector('canvas'), values(), pixels()[0]);
-  if (mode === 'art') art.draw(look(), ...pixels(scale));
+  if (mode === 'art') art.draw({ ...look(), lighter: byHand && pace.scale < 1 }, ...pixels(scale));
 }
 const values = () => Object.fromEntries(Object.entries(knobs).map(([name, { value }]) => [name, value]));
 function look() { // the engine counts y downwards, and colour from 0 to 1
@@ -221,6 +225,7 @@ let face = 5;
 const showFace = () => { dice.querySelector('g').innerHTML = PIPS[face].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.25"/>`).join(''); };
 showFace();
 dice.addEventListener('click', () => {
+  thrown = true; sound.roll();
   face = 1 + (face + (chance() * 5 | 0)) % 6; // never the same face twice
   showFace();
   if (!bag.length) bag = PRESETS.map(p => [chance(), p]).sort((a, b) => a[0] - b[0]).map(p => p[1]);
@@ -232,6 +237,7 @@ dice.addEventListener('click', () => {
     for (let i = 0; i < 20 && !chosen && name !== 'form' && Math.hypot(to[0] - x, to[1] - y) <= .5; i++) to = ROLL[name](); // somewhere clearly else
     knobs[name].glideTo(to, 200);
   }
+  byHand = false;
 });
 
 /* ---------- save ---------- */
